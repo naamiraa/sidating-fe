@@ -24,7 +24,7 @@ const posts: Post[] = [
     id: uuidv4(),
     userId: "user3",
     imageUrl:
-      "https://images.unsplash.com/photo-1524492412937-628074a5d7da?w=500&h=500&fit=crop", 
+      "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=500&h=500&fit=crop", 
     caption:
       "Delicious homemade pasta for dinner tonight! Cooking is such a therapeutic activity. Recipe in my bio!",
     createdAt: new Date("2024-01-13T19:45:00Z"),
