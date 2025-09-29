@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import VPostCard from '@/components/post/VPostCard.vue'
 import VPostFilterDropdown from '@/components/post/VPostFilterDropdown.vue'
-import { useRouter } from 'vue-router'
-import type { Post } from '@/interfaces/post.interface'
 import { postService } from '@/services/post.service'
+import type { Post } from '@/interfaces/post.interface'
 
 const router = useRouter()
+
 const posts = ref<Post[]>([])
-const selectedUser = ref("Semua")
-const sortOrder = ref("Descending")
+const selectedUserId = ref('') 
+const sortOrder = ref('Descending')
 
 const getPosts = async () => {
   posts.value = await postService.getAllPosts()
@@ -21,32 +22,23 @@ onMounted(() => {
 
 // handler delete
 const handleDeleted = (id: string) => {
-  posts.value = posts.value.filter((p: Post) => p.id !== id)
+  posts.value = posts.value.filter(p => p.id !== id)
 }
 
-// ambil semua nama user buat dropdown filter
-const users = computed(() => {
-  const allUsers = posts.value.map(p => p.userId)
-  return [...new Set(allUsers)]
-})
-
+// filter + sort post
 const filteredPosts = computed(() => {
   let result = [...posts.value]
 
-  // filter by user
-  if (selectedUser.value !== "Semua") {
-    result = result.filter(p => p.userId === selectedUser.value)
+  // filter by selected user
+  if (selectedUserId.value) {
+    result = result.filter(p => p.userId === selectedUserId.value)
   }
 
   // sort by tanggal (createdAt)
   result.sort((a, b) => {
     const aDate = new Date(a.createdAt).getTime()
     const bDate = new Date(b.createdAt).getTime()
-    if (sortOrder.value === "Ascending") {
-      return aDate - bDate
-    } else {
-      return bDate - aDate
-    }
+    return sortOrder.value === "Ascending" ? aDate - bDate : bDate - aDate
   })
 
   return result
@@ -58,9 +50,8 @@ const filteredPosts = computed(() => {
     <div class="max-w-5xl mx-auto">
       <div class="flex justify-between items-center mb-6">
         <VPostFilterDropdown
-          v-model:selectedUser="selectedUser"
+          v-model:selectedUserId="selectedUserId"
           v-model:sortOrder="sortOrder"
-          :users="users"
         />
 
         <button

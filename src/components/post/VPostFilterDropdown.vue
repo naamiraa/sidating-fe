@@ -4,31 +4,35 @@ import type { UserProfile } from '@/interfaces/profile.interface'
 import { profileService } from '@/services/profile.service'
 
 const props = defineProps<{
-  selectedUser: string,
+  selectedUserId: string,
   sortOrder: string
 }>()
 
-const emit = defineEmits(['update:selectedUser', 'update:sortOrder'])
+const emit = defineEmits(['update:selectedUserId', 'update:sortOrder'])
 
 // Ambil semua profile
 const users: UserProfile[] = profileService.getAllProfiles()
 
 const sortOptions = ["Ascending", "Descending"]
 
-// Mapping nama untuk dropdown
-const userNames = ['Semua', ...users.map(u => u.name)]
+// Mapping dropdown: value = id, display = name
+const userOptions = [
+  { id: '', name: 'Semua' },
+  ...users.map(u => ({ id: u.id, name: u.name }))
+]
 </script>
 
 <template>
   <div class="flex gap-4">
-    <!-- Filter by User -->
     <VDropdown
-      :options="userNames"
-      :model-value="selectedUser"
-      @update:model-value="emit('update:selectedUser', $event)"
+      :options="userOptions.map(u => u.name)"
+      :model-value="userOptions.find(u => u.id === selectedUserId)?.name || 'Semua'"
+      @update:model-value="val => {
+        const user = userOptions.find(u => u.name === val)
+        emit('update:selectedUserId', user?.id || '')
+      }"
     />
 
-    <!-- Sort Order -->
     <VDropdown
       :options="sortOptions"
       :model-value="sortOrder"

@@ -3,7 +3,9 @@ import { reactive } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { postService } from '@/services/post.service'
 import VPostForm from '@/components/post/VPostForm.vue'
+import { profileService } from '@/services/profile.service'
 import type { PostRequest } from '@/interfaces/post.interface'
+import type { UserProfile } from '@/interfaces/profile.interface'
 import { toast } from 'vue-sonner'
 
 const route = useRoute()
@@ -12,9 +14,9 @@ const router = useRouter()
 const id = route.params.id as string
 const existing = postService.getPost(id)
 
-if (!existing) {
-  router.replace('/posts')
-}
+if (!existing) router.replace('/posts')
+
+const profiles: UserProfile[] = profileService.getAllProfiles()
 
 const postModel = reactive<PostRequest>({
   userId: existing?.userId || '',
@@ -33,14 +35,10 @@ const updatePost = async (bodyRequest: PostRequest) => {
 </script>
 
 <template>
-  <main class="w-full min-h-screen bg-pink-500/20 pt-24 py-10 px-4 overflow-y-auto">
-    <div
-      class="mx-auto w-full max-w-3xl bg-white shadow-lg rounded-2xl p-6 md:p-8 flex flex-col gap-4"
-    >
+  <main class="w-full min-h-screen bg-pink-50 pt-24 py-10 px-4">
+    <div class="mx-auto w-full max-w-3xl bg-white shadow-lg rounded-2xl p-6 md:p-8 flex flex-col gap-4">
       <h1 class="text-pink-600 font-bold text-xl">Edit Post</h1>
-      <VPostForm :postModel="postModel" :action="updatePost" />
+      <VPostForm :postModel="postModel" :action="updatePost" :profiles="profiles" />
     </div>
   </main>
 </template>
-
-<style scoped></style>

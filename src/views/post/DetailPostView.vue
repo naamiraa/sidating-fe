@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { postService } from '@/services/post.service';
+import { profileService } from '@/services/profile.service';
 import VButton from '@/components/common/VButton.vue';
 import VDeletePostButton from '@/components/post/VDeletePostButton.vue';
 import VLikeButton from '@/components/post/VLikeButton.vue'
 import type { Post } from '@/interfaces/post.interface';
-
 
 const route = useRoute();
 const router = useRouter();
@@ -29,6 +29,13 @@ onMounted(() => {
   }
 });
 
+// Ambil nama user dari profileService
+const userName = computed(() => {
+  if (!post.value) return 'Unknown User';
+  const profile = profileService.getProfile(post.value.userId);
+  return profile ? profile.name : 'Unknown User';
+});
+
 const formatDate = (date: Date) =>
   new Date(date).toLocaleDateString('id-ID', {
     weekday: 'long',
@@ -37,6 +44,7 @@ const formatDate = (date: Date) =>
     year: 'numeric',
   });
 </script>
+
 
 <template>
   <main
@@ -53,7 +61,7 @@ const formatDate = (date: Date) =>
           class="rounded-lg w-full object-cover"
         />
         <h1 class="text-pink-600 font-bold text-xl">
-          {{ post.userId }}
+          {{ userName }}
         </h1>
         <p class="text-gray-700">{{ post.caption }}</p>
         <p class="text-sm text-gray-500">

@@ -6,9 +6,8 @@ import type { Post } from '@/interfaces/post.interface'
 
 const props = defineProps<{ post: Post }>()
 
-// pilihan user dari profile
 const users = computed(() => profileService.getAllProfiles().map(u => u.name))
-const selectedUser = ref(users.value[0] || '') // default user
+const selectedUser = ref(users.value[0] || '') 
 
 const isLiked = ref(false)
 
@@ -39,18 +38,16 @@ const toggleLike = () => {
 
 <template>
   <div class="flex items-center gap-2">
-    <!-- Dropdown pilih user -->
     <select v-model="selectedUser" class="px-3 py-2 rounded-lg border border-gray-300">
       <option v-for="u in users" :key="u" :value="u">{{ u }}</option>
     </select>
 
-    <!-- Like button -->
     <button
       @click="toggleLike"
       class="flex items-center gap-2 px-3 py-2 rounded-lg transition-colors"
       :class="isLiked ? 'bg-pink-600 text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'"
     >
-      <span v-if="isLiked">💖</span>
+      <span v-if="isLiked">💗</span>
       <span v-else>🤍</span>
       <span>{{ props.post.likes.length }}</span>
     </button>
