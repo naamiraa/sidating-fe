@@ -1,59 +1,66 @@
 <script setup lang="ts">
-import VDropdown from '../common/VDropdown.vue';
-import VInput from '../common/VInput.vue';
-import VTextArea from '../common/VTextArea.vue';
-import VButton from '../common/VButton.vue';
-import { type PropType, toRefs, watch, computed } from 'vue';
 import type { PostRequest } from '@/interfaces/post.interface';
-import { postService } from '@/services/post.service';
+import type { UserProfile } from '@/interfaces/profile.interface';
+import { defineProps, reactive } from 'vue';
 
-const props = defineProps({
-  action: {
-    type: Function as PropType<(data: PostRequest) => Promise<void>>,
-    required: true
-  },
-  postModel: {
-    type: Object as PropType<PostRequest>,
-    required: true
+const props = defineProps<{
+  postModel: PostRequest
+  action: (bodyRequest: PostRequest) => void
+  profiles: UserProfile[]
+}>();
+
+const submitForm = () => {
+  if (!props.postModel.userId) {
+    alert("Pilih user dulu!")
+    return
   }
-});
-
-const model = toRefs(props).postModel;
-const emit = defineEmits(['update:modelValue']);
-
-watch(
-  () => model,
-  (newValue) => {
-    emit('update:modelValue', newValue);
-  },
-  { deep: true }
-);
-
-const users = computed(() => {
-  const allUsers = postService.getAllPosts().map(p => p.userId);
-  return [...new Set(allUsers)];
-});
-
-const handleSubmit = async () => await props.action(model.value);
+  props.action(props.postModel)
+}
 </script>
 
 <template>
-  <form @submit.prevent="handleSubmit" class="flex flex-col gap-6 py-4">
-    <div class="flex flex-col">
-      <label class="block text-sm font-medium text-gray-700 mb-1">User ID</label>
-      <VDropdown 
-        :options="users" 
-        v-model="model.userId" 
+  <form @submit.prevent="submitForm" class="flex flex-col gap-4">
+    <!-- Dropdown user -->
+    <div>
+      <label class="block font-semibold mb-1">Pilih User</label>
+      <select v-model="props.postModel.userId" class="w-full border rounded p-2">
+        <option value="">-- Pilih User --</option>
+        <option 
+          v-for="profile in props.profiles" 
+          :key="profile.id" 
+          :value="profile.id"
+        >
+          {{ profile.name }}
+        </option>
+      </select>
+    </div>
+
+    <!-- Input image URL -->
+    <div>
+      <label class="block font-semibold mb-1">Image URL</label>
+      <input 
+        v-model="props.postModel.imageUrl" 
+        type="text" 
+        placeholder="Masukkan URL gambar"
+        class="w-full border rounded p-2"
       />
     </div>
 
-    <VInput v-model="model.imageUrl" id="imageUrl" name="imageUrl" label="Image URL" />
-    <VTextArea v-model="model.caption" id="caption" name="caption" label="Caption" />
-
-    <div class="flex justify-end gap-2 pt-4">
-      <VButton type="submit" class="bg-pink-600 hover:bg-pink-800 text-white">
-        Simpan
-      </VButton>
+    <!-- Input caption -->
+    <div>
+      <label class="block font-semibold mb-1">Caption</label>
+      <textarea 
+        v-model="props.postModel.caption" 
+        placeholder="Tulis caption..."
+        class="w-full border rounded p-2"
+      ></textarea>
     </div>
+
+    <button 
+      type="submit" 
+      class="bg-pink-600 text-white px-4 py-2 rounded hover:bg-pink-800"
+    >
+      Tambah Post
+    </button>
   </form>
 </template>

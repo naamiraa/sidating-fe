@@ -2,12 +2,16 @@
 import type { Post } from '@/interfaces/post.interface'
 import VDeletePostButton from './VDeletePostButton.vue'
 import VLikeButton from './VLikeButton.vue'
+import { profileService } from '@/services/profile.service'
 
-defineProps<{ post: Post }>()
+const { post } = defineProps<{ post: Post }>()
 
 const emit = defineEmits<{
   (e: 'deleted', id: string): void
 }>()
+
+const userProfile = profileService.getProfile(post.userId)
+const userName = userProfile ? userProfile.name : 'Unknown User'
 </script>
 
 <template>
@@ -15,7 +19,8 @@ const emit = defineEmits<{
     <img :src="post.imageUrl" alt="Post image" class="w-full h-48 object-cover" />
 
     <div class="p-4 flex flex-col gap-2">
-      <h3 class="font-bold text-lg">{{ post.userId }}</h3>
+      <!-- Tampilkan nama user -->
+      <h3 class="font-bold text-lg">{{ userName }}</h3>
       <p class="text-gray-600">{{ post.caption }}</p>
       <p class="text-xs text-gray-400">{{ new Date(post.createdAt).toLocaleDateString() }}</p>
 
