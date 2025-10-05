@@ -1,6 +1,11 @@
+# Coverage Tutorial 4 - Namira Aulia
+![Coverage](screenshot/coverage.png)
+
+
 # sidating-app-fe
 
 This template should help get you started developing with Vue 3 in Vite.
+
 
 ## Recommended IDE Setup
 
