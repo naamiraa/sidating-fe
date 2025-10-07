@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { computed, onMounted } from 'vue'
 import VDropdown from '@/components/common/VDropdown.vue'
-import type { UserProfile } from '@/interfaces/profile.interface'
-import { profileService } from '@/services/profile.service'
+import { useUserProfileStore } from '@/stores/profile/profile.store'
 
 const props = defineProps<{
   selectedUserId: string,
@@ -10,20 +10,26 @@ const props = defineProps<{
 
 const emit = defineEmits(['update:selectedUserId', 'update:sortOrder'])
 
-// Ambil semua profile
-const users: UserProfile[] = profileService.getAllProfiles()
+const profileStore = useUserProfileStore()
 
-const sortOptions = ["Ascending", "Descending"]
+onMounted(async () => {
+  if (profileStore.profiles.length === 0) {
+    await profileStore.fetchProfiles()
+  }
+})
 
-// Mapping dropdown: value = id, display = name
-const userOptions = [
+// opsi urutan (sort)
+const sortOptions = ['Ascending', 'Descending']
+
+const userOptions = computed(() => [
   { id: '', name: 'Semua' },
-  ...users.map(u => ({ id: u.id, name: u.name }))
-]
+  ...profileStore.profiles.map(u => ({ id: u.id, name: u.name })),
+])
 </script>
 
 <template>
   <div class="flex gap-4">
+    <!-- Dropdown user -->
     <VDropdown
       :options="userOptions.map(u => u.name)"
       :model-value="userOptions.find(u => u.id === selectedUserId)?.name || 'Semua'"
@@ -33,6 +39,7 @@ const userOptions = [
       }"
     />
 
+    <!-- Dropdown sort order -->
     <VDropdown
       :options="sortOptions"
       :model-value="sortOrder"

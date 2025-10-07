@@ -3,38 +3,32 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import VPostCard from '@/components/post/VPostCard.vue'
 import VPostFilterDropdown from '@/components/post/VPostFilterDropdown.vue'
-import { postService } from '@/services/post.service'
+import { usePostStore } from '@/stores/post/post.store'
 import type { Post } from '@/interfaces/post.interface'
 
 const router = useRouter()
+const postStore = usePostStore()
 
-const posts = ref<Post[]>([])
-const selectedUserId = ref('') 
+const selectedUserId = ref('')
 const sortOrder = ref('Descending')
 
-const getPosts = async () => {
-  posts.value = await postService.getAllPosts()
-}
-
-onMounted(() => {
-  getPosts()
+onMounted(async () => {
+  await postStore.fetchPosts()
 })
 
 // handler delete
 const handleDeleted = (id: string) => {
-  posts.value = posts.value.filter(p => p.id !== id)
+  postStore.posts = postStore.posts.filter(p => p.id !== id)
 }
 
-// filter + sort post
+// filter n sort post
 const filteredPosts = computed(() => {
-  let result = [...posts.value]
+  let result = [...postStore.posts]
 
-  // filter by selected user
   if (selectedUserId.value) {
-    result = result.filter(p => p.userId === selectedUserId.value)
+    result = result.filter(p => p.userProfileId === selectedUserId.value)
   }
 
-  // sort by tanggal (createdAt)
   result.sort((a, b) => {
     const aDate = new Date(a.createdAt).getTime()
     const bDate = new Date(b.createdAt).getTime()
@@ -44,6 +38,7 @@ const filteredPosts = computed(() => {
   return result
 })
 </script>
+
 
 <template>
   <main class="w-full min-h-screen bg-pink-50 pt-24 py-10 px-4">

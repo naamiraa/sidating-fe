@@ -1,55 +1,81 @@
 <script setup lang="ts">
-import { ref, watchEffect, computed } from 'vue'
-import { postService } from '@/services/post.service'
-import { profileService } from '@/services/profile.service'
+import { ref, computed, onMounted } from 'vue'
+import { usePostStore } from '@/stores/post/post.store'
+import { useUserProfileStore } from '@/stores/profile/profile.store'
 import type { Post } from '@/interfaces/post.interface'
 
 const props = defineProps<{ post: Post }>()
 
-const users = computed(() => profileService.getAllProfiles().map(u => u.name))
-const selectedUser = ref(users.value[0] || '') 
+const postStore = usePostStore()
+const profileStore = useUserProfileStore()
 
-const isLiked = ref(false)
+const selectedUserId = ref<string>('')
+const isLoading = ref(true)
 
-watchEffect(() => {
-  if (selectedUser.value) {
-    isLiked.value = props.post.likes.includes(selectedUser.value)
+onMounted(async () => {
+  try {
+    if (profileStore.profiles.length === 0) {
+      await profileStore.fetchProfiles()
+    }
+    
+    if (profileStore.profiles.length > 0 && !selectedUserId.value) {
+      selectedUserId.value = profileStore.profiles[0].id
+    }
+  } catch (error) {
+    console.error('Error loading profiles:', error)
+  } finally {
+    isLoading.value = false
   }
 })
 
-const toggleLike = () => {
-  if (!selectedUser.value) return
+const users = computed(() => profileStore.profiles)
 
-  if (isLiked.value) {
-    // unlike
-    props.post.likes = props.post.likes.filter(u => u !== selectedUser.value)
-  } else {
-    // like
-    postService.likePost(props.post.id, selectedUser.value)
-    const svcPost = postService.getPost(props.post.id)
-    if (svcPost) {
-      props.post.likes = [...svcPost.likes]
-    } else {
-      props.post.likes = Array.from(new Set([...props.post.likes, selectedUser.value]))
-    }
+// Cek apakah user sudah like 
+const isLiked = computed(() => {
+  if (!selectedUserId.value || !props.post.likes) return false
+  
+  const selectedProfile = profileStore.profiles.find(p => p.id === selectedUserId.value)
+  if (!selectedProfile) return false
+  
+  return props.post.likes.includes(selectedUserId.value) || 
+         props.post.likes.includes(selectedProfile.nickname) ||
+         props.post.likes.includes(selectedProfile.name)
+})
+
+const toggleLike = async () => {
+  if (!selectedUserId.value) {
+    alert('Silakan pilih user terlebih dahulu!')
+    return
   }
+
+  await postStore.likePost(props.post.id, selectedUserId.value)
 }
 </script>
 
 <template>
   <div class="flex items-center gap-2">
-    <select v-model="selectedUser" class="px-3 py-2 rounded-lg border border-gray-300">
-      <option v-for="u in users" :key="u" :value="u">{{ u }}</option>
+    <select 
+      v-model="selectedUserId" 
+      class="px-3 py-2 rounded-lg border border-gray-300"
+      :disabled="isLoading || users.length === 0"
+    >
+      <option value="" disabled>
+        {{ isLoading ? 'Loading...' : 'Pilih User' }}
+      </option>
+      <option v-for="u in users" :key="u.id" :value="u.id">
+        {{ u.name }}
+      </option>
     </select>
 
-    <button
+    <button 
       @click="toggleLike"
-      class="flex items-center gap-2 px-3 py-2 rounded-lg transition-colors"
+      :disabled="!selectedUserId || isLoading"
+      class="flex items-center gap-2 px-3 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       :class="isLiked ? 'bg-pink-600 text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'"
     >
       <span v-if="isLiked">💗</span>
       <span v-else>🤍</span>
-      <span>{{ props.post.likes.length }}</span>
+      <span>{{ props.post.likes?.length || 0 }}</span>
     </button>
   </div>
 </template>

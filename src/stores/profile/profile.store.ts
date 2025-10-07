@@ -14,24 +14,20 @@ export const useUserProfileStore = defineStore('userProfile', {
     }),
     actions: {
         async fetchProfiles() {
-            this.loading = true;
-            this.error = null;
-
+            this.loading = true
+            this.error = null
             try {
-                const response = await axios.get<CommonResponseInterface<UserProfile[]>>(baseUserProfileUrl);
-                this.profiles = response.data.data;
-                if (this.profiles.length === 0) {
-                    toast.warning('Data profil kosong')
-                }
-                else {
-                    toast.success('Data profil berhasil dimuat')
-                }
-                return response.data.data;
+                const response = await axios.get<CommonResponseInterface<UserProfile[]>>(`${baseUserProfileUrl}`)
+                
+                // Filter yang deletedAt masih null (belum dihapus)
+                this.profiles = response.data.data.filter(profile => !profile.deletedAt)
+                
+                toast.success('Profiles berhasil dimuat')
             } catch (error) {
-                this.error = error instanceof Error ? error.message : 'Unknown error';
-                toast.error(`Error saat memuat profil: ${this.error}`);
+                this.error = error instanceof Error ? error.message : 'Unknown error'
+                toast.error(`Gagal memuat profiles: ${this.error}`)
             } finally {
-                this.loading = false;
+                this.loading = false
             }
         },
 
@@ -98,13 +94,16 @@ export const useUserProfileStore = defineStore('userProfile', {
                 this.loading = false;
             }
         },
+
+
         async deleteProfile(profileId: string) {
             this.loading = true;
             this.error = null;
             try {
-                const response = await axios.delete<CommonResponseInterface<UserProfile>>(`${baseUserProfileUrl}/delete/${profileId}`);
+                const response = await axios.delete<CommonResponseInterface<void>>(`${baseUserProfileUrl}/delete/${profileId}`);
                 if (response.status === 200) {
-                    await this.fetchProfiles();
+                    this.profiles = this.profiles.filter(p => p.id !== profileId);
+                    
                     toast.success('Profil berhasil dihapus: Data profil telah berhasil dihapus.');
                 }
                 else if (response.status === 404) {
