@@ -1,40 +1,21 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { postService } from '@/services/post.service';
-import { profileService } from '@/services/profile.service';
-import VButton from '@/components/common/VButton.vue';
-import VDeletePostButton from '@/components/post/VDeletePostButton.vue';
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import VButton from '@/components/common/VButton.vue'
+import VDeletePostButton from '@/components/post/VDeletePostButton.vue'
 import VLikeButton from '@/components/post/VLikeButton.vue'
-import type { Post } from '@/interfaces/post.interface';
+import { usePostStore } from '@/stores/post/post.store'
+import { useUserProfileStore } from '@/stores/profile/profile.store'
+import type { Post } from '@/interfaces/post.interface'
 
-const route = useRoute();
-const router = useRouter();
+const route = useRoute()
+const router = useRouter()
 
-const { id: postId } = route.params as { id: string };
+const postStore = usePostStore()
+const profileStore = useUserProfileStore()
 
-const post = ref<Post | undefined>(undefined);
-
-const getPost = () => {
-  const fresh = postService.getPost(postId);
-  if (fresh) {
-    post.value = { ...fresh };
-  }
-};
-
-onMounted(() => {
-  getPost();
-  if (!post.value) {
-    router.replace('/posts');
-  }
-});
-
-// Ambil nama user dari profileService
-const userName = computed(() => {
-  if (!post.value) return 'Unknown User';
-  const profile = profileService.getProfile(post.value.userId);
-  return profile ? profile.name : 'Unknown User';
-});
+const postId = route.params.id as string
+const userName = ref('Unknown User')
 
 const formatDate = (date: Date) =>
   new Date(date).toLocaleDateString('id-ID', {
@@ -42,9 +23,46 @@ const formatDate = (date: Date) =>
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  });
-</script>
+  })
 
+const post = computed(() => {
+  return postStore.posts.find(p => p.id === postId) || null
+})
+
+const likeNames = computed(() => {
+  if (!post.value || !post.value.likes || post.value.likes.length === 0) {
+    return []
+  }
+
+  const firstLike = post.value.likes[0]
+  
+  if (firstLike && !firstLike.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+    return post.value.likes
+  }
+
+  return post.value.likes.map(likeId => {
+    const profile = profileStore.profiles.find(p => p.id === likeId)
+    return profile?.nickname || profile?.name || 'Unknown'
+  })
+})
+
+onMounted(async () => {
+  if (profileStore.profiles.length === 0) {
+    await profileStore.fetchProfiles()
+  }
+
+  // ambil post dari store
+  const fetchedPost = await postStore.getPostById(postId)
+  if (!fetchedPost) {
+    router.replace('/posts')
+    return
+  }
+
+  // ambil profile user dari store jg
+  const profile = await profileStore.getProfileById(fetchedPost.userProfileId)
+  userName.value = profile?.name ?? 'Unknown User'
+})
+</script>
 
 <template>
   <main
@@ -67,11 +85,12 @@ const formatDate = (date: Date) =>
         <p class="text-sm text-gray-500">
           {{ formatDate(post.createdAt) }}
         </p>
+        
         <p class="text-sm font-medium text-gray-800">
-        Likes: {{ post.likes.length }}
-        <span v-if="post.likes.length > 0">
-            ({{ post.likes.join(', ') }})
-        </span>
+          Likes: {{ post.likes?.length || 0 }}
+          <span v-if="likeNames.length > 0">
+            ({{ likeNames.join(', ') }})
+          </span>
         </p>
       </div>
 
@@ -82,7 +101,7 @@ const formatDate = (date: Date) =>
         >
           Kembali
         </VButton>
-        <RouterLink :to="`/posts/${postId}/edit`" class="w-full">
+        <RouterLink :to="`/posts/${post.id}/edit`" class="w-full">
           <VButton
             class="bg-yellow-500 hover:bg-yellow-700 text-white w-full"
           >
@@ -91,10 +110,7 @@ const formatDate = (date: Date) =>
         </RouterLink>
 
         <VDeletePostButton :postId="post.id" redirectTo="/posts" />
-
         <VLikeButton :post="post" />
-
-
       </div>
     </div>
   </main>

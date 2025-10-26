@@ -13,9 +13,11 @@ export interface UserProfile {
     updatedAt: Date;
     interests: string[];
     isActive: boolean;
+    deletedAt?: string | null
 }
 
 export interface UserProfileRequest {
+    id?: string;
     name: string;
     nickname: string;
     birthdate: string;

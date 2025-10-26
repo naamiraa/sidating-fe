@@ -30,6 +30,10 @@ local.properties
 # PyDev specific (Python IDE for Eclipse)
 *.pydevproject
 
+.env
+.env.*
+!.env.example
+
 # CDT-specific (C/C++ Development Tooling)
 .cproject
 

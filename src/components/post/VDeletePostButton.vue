@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { postService } from '@/services/post.service'
+import { usePostStore } from '@/stores/post/post.store'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
@@ -13,22 +13,28 @@ const props = defineProps<{
 }>()
 
 const router = useRouter()
+const postStore = usePostStore() 
 
-const handleDelete = () => {
-  const success = postService.deletePost(props.postId)
-  if (success) {
+const handleDelete = async () => {
+  try {
+    await postStore.deletePost(props.postId)
+    
+    // Fetch ulang posts setelah delete
+    await postStore.fetchPosts()
+    
     toast.success('Post deleted successfully')
+    
     if (props.redirectTo) {
       router.push(props.redirectTo)
     } else {
-      emit('deleted', props.postId) 
+      emit('deleted', props.postId)
     }
-  } else {
+  } catch (error) {
     toast.error('Failed to delete post')
+    console.error('Delete error:', error)
   }
 }
 </script>
-
 
 <template>
   <button
@@ -38,5 +44,3 @@ const handleDelete = () => {
     Hapus
   </button>
 </template>
-
-<style scoped></style>
