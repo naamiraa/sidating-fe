@@ -1,14 +1,19 @@
 export interface Post {
     id: string;
-    userId: string;
+    userProfileId: string;
     imageUrl: string;
     caption: string;
     createdAt: Date;
     likes: string[];
+    userName?: string
+    deletedAt?: string | null
 }
 
 export interface PostRequest {
-    userId: string;
+    id?: string
+    userProfileId?: string;
     imageUrl: string;
     caption: string;
 }
+
+
