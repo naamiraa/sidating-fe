@@ -1,5 +1,6 @@
 export interface UserProfile {
     id: string;
+    username: string;
     name: string;
     nickname: string;
     birthdate: Date;
@@ -28,7 +29,20 @@ export interface UserProfileRequest {
     email: string;
     phoneNumber: string;
     interests: string[];
+    username?: string;
+    password?: string;
 }
+
+export interface CurrentUser {
+    id: string;
+    name: string;
+    username: string;
+    email: string;
+    roleName: string;
+    nickname: string;
+}
+
+
 export interface UserProfileOptions {
     id: string;
     name?: string;
