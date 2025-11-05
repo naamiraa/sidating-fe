@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import VLogoutButton from '../auth/VLogoutButton.vue';
 import VButton from '../common/VButton.vue';
+
 import { useAuthStore } from '@/stores/auth/auth.store';
 
 const route = useRoute();
@@ -29,7 +30,6 @@ const getLinkClass = (path: string) =>
         </RouterLink>
         <RouterLink to="/posts" :class="getLinkClass('/posts')">Post</RouterLink>
         <RouterLink
-        v-if="userId"
           :to="`/profiles/${userId}`"
           :class="getLinkClass(`/profiles/${userId}`)"
         >

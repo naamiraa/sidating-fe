@@ -12,22 +12,18 @@ const userProfileStore = useUserProfileStore()
 
 // form model
 const postModel = reactive<PostRequest>({
-  userProfileId: '',
+  // userProfileId: '',
   imageUrl: '',
   caption: ''
 })
 
-// ambil data profile pas halaman dimuat
-onMounted(async () => {
-  await userProfileStore.fetchProfiles()
-})
 
 const addPost = async (bodyRequest: PostRequest) => {
-  const createdPost = await postStore.createPost(bodyRequest)
+  const createdPost = await postStore.createPost(bodyRequest);
   if (createdPost) {
-    router.push('/posts')
+  router.push('/posts');
   }
-}
+};
 </script>
 
 <template>
@@ -40,7 +36,6 @@ const addPost = async (bodyRequest: PostRequest) => {
      <VPostForm
         :postModel="postModel"
         :action="addPost"
-        :profiles="userProfileStore.profiles"
       />
     </div>
   </main>

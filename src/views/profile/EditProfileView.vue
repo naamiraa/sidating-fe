@@ -43,7 +43,7 @@ onMounted(async () => {
 const updateProfile = async (bodyRequest: UserProfileRequest) => {
   const result = await userProfileStore.updateUserProfile(id, bodyRequest)
   if (result) {
-    router.push('/profiles')
+    router.push(`/profiles/${id}`);
   }
 }
 

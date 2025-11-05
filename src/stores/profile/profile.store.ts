@@ -15,36 +15,33 @@ export const useUserProfileStore = defineStore('userProfile', {
         error: null as null | string,
     }),
     actions: {
+
         async fetchProfiles() {
-            this.loading = true
-            this.error = null
             const token = getAuthToken();
+            this.loading = true;
+            this.error = null;
+
             try {
                 const response = await axios.get<CommonResponseInterface<UserProfile[]>>(baseUserProfileUrl, {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
+                headers: { Authorization: `Bearer ${token}` },
                 });
 
                 this.profiles = response.data.data;
-                if (this.profiles.length === 0){
-                    toast.warning('Data profil kosong')
-                } else{
-                    toast.success('Profiles berhasil dimuat')
+                this.profiles.length
+                ? toast.success('Profiles berhasil dimuat')
+                : toast.warning('Data profil kosong');
+
+                return this.profiles;
+            } catch (error: any) {
+                if (axios.isAxiosError(error) && error.response) {
+                await handleAuthError(error.response.status, router);
                 }
-                return response.data.data;
-                
-            } 
-    
-            catch (error: any) { 
-                    if (axios.isAxiosError(error) && error.response){
-                        await handleAuthError(error.response.status, router); 
-                    }
-                    const errMsg = error.response?.data?.message || error.message || 'Unknown error';
-                    this.error = errMsg;
-                    toast.error(`Gagal memuat profiles: ${errMsg}`);
-                } finally {
-                    this.loading = false;
+                const errMsg = error.response?.data?.message || error.message || 'Unknown error';
+                this.error = errMsg;
+                toast.error(`Gagal memuat profiles: ${errMsg}`);
+                return [];
+            } finally {
+                this.loading = false;
             }
         },
 
@@ -63,7 +60,7 @@ export const useUserProfileStore = defineStore('userProfile', {
                 );
                 return response.data.data;
             } 
-     
+    
             catch (error: any) { 
                     if (axios.isAxiosError(error) && error.response){
                         await handleAuthError(error.response.status, router);
@@ -101,26 +98,26 @@ export const useUserProfileStore = defineStore('userProfile', {
 
 
         async updateUserProfile(profileId: string, data: any) {
-        const token = getAuthToken();
-        const user = JSON.parse(localStorage.getItem('user') || '{}');
+            const token = getAuthToken();
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
 
-        try {
-            const response = await axios.put(
-            `${baseUserProfileUrl}/update`,
-            { id: profileId, username: user.username, roleName: user.roleName, ...data },
-            { headers: { Authorization: `Bearer ${token}` } }
-            );
+            try {
+                const response = await axios.put(
+                `${baseUserProfileUrl}/update`,
+                { id: profileId, username: user.username, roleName: user.roleName, ...data },
+                { headers: { Authorization: `Bearer ${token}` } }
+                );
 
-            toast.success('Profil berhasil diperbarui');
+                toast.success('Profil berhasil diperbarui');
 
-            if (user.roleName === 'Admin') {
-                await this.fetchProfiles();
-            } else {
-                await this.getProfileById(profileId);
-            }
+                if (user.roleName === 'Admin') {
+                    await this.fetchProfiles();
+                } else {
+                    await this.getProfileById(profileId);
+                }
 
-            return response.data.data;
-        } catch (error: any) {
+                return response.data.data;
+            } catch (error: any) {
                 console.error('Forbidden source:', error.response?.config?.url)
                 const errMsg = error.response?.data?.message || error.message;
                 this.error = errMsg;

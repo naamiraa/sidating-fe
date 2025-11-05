@@ -1,21 +1,25 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import VButton from '@/components/common/VButton.vue'
-import VDeletePostButton from '@/components/post/VDeletePostButton.vue'
-import VLikeButton from '@/components/post/VLikeButton.vue'
-import { usePostStore } from '@/stores/post/post.store'
-import { useUserProfileStore } from '@/stores/profile/profile.store'
-import type { Post } from '@/interfaces/post.interface'
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import VButton from '@/components/common/VButton.vue';
+import VDeletePostButton from '@/components/post/VDeletePostButton.vue';
+import VLikeButton from '@/components/post/VLikeButton.vue';
+import { usePostStore } from '@/stores/post/post.store';
+import { useUserProfileStore } from '@/stores/profile/profile.store';
 
-const route = useRoute()
-const router = useRouter()
+import { useAuthStore } from '@/stores/auth/auth.store';
 
-const postStore = usePostStore()
-const profileStore = useUserProfileStore()
+const route = useRoute();
+const router = useRouter();
 
-const postId = route.params.id as string
-const userName = ref('Unknown User')
+const postStore = usePostStore();
+const profileStore = useUserProfileStore();
+const authStore = useAuthStore(); 
+
+const postId = route.params.id as string;
+const userName = ref('Unknown User');
+
+const isAdmin = computed(() => authStore.user?.roleName === 'Admin');
 
 const formatDate = (date: Date) =>
   new Date(date).toLocaleDateString('id-ID', {
@@ -23,45 +27,41 @@ const formatDate = (date: Date) =>
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  })
+  });
 
 const post = computed(() => {
-  return postStore.posts.find(p => p.id === postId) || null
-})
+  return postStore.posts.find(p => p.id === postId) || null;
+});
 
 const likeNames = computed(() => {
   if (!post.value || !post.value.likes || post.value.likes.length === 0) {
-    return []
+    return [];
   }
-
-  const firstLike = post.value.likes[0]
-  
+  const firstLike = post.value.likes[0];
   if (firstLike && !firstLike.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
-    return post.value.likes
+    return post.value.likes;
   }
-
   return post.value.likes.map(likeId => {
-    const profile = profileStore.profiles.find(p => p.id === likeId)
-    return profile?.nickname || profile?.name || 'Unknown'
-  })
-})
+    const profile = profileStore.profiles.find(p => p.id === likeId);
+    return profile?.nickname || profile?.name || 'Unknown';
+  });
+});
 
 onMounted(async () => {
-  if (profileStore.profiles.length === 0) {
-    await profileStore.fetchProfiles()
+  if (isAdmin.value && profileStore.profiles.length === 0) {
+    // cmn admin yang boleh fetch semua profile
+    await profileStore.fetchProfiles();
   }
 
-  // ambil post dari store
-  const fetchedPost = await postStore.getPostById(postId)
+  const fetchedPost = await postStore.getPostById(postId);
   if (!fetchedPost) {
-    router.replace('/posts')
-    return
+    router.replace('/posts');
+    return;
   }
 
-  // ambil profile user dari store jg
-  const profile = await profileStore.getProfileById(fetchedPost.userProfileId)
-  userName.value = profile?.name ?? 'Unknown User'
-})
+  const profile = await profileStore.getProfileById(fetchedPost.userProfileId);
+  userName.value = profile?.name ?? 'Unknown User';
+});
 </script>
 
 <template>
