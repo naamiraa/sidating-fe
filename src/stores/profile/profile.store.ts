@@ -104,7 +104,7 @@ export const useUserProfileStore = defineStore('userProfile', {
             try {
                 const response = await axios.put(
                 `${baseUserProfileUrl}/update`,
-                { id: profileId, username: user.username, roleName: user.roleName, ...data },
+                { id: profileId, ...data },
                 { headers: { Authorization: `Bearer ${token}` } }
                 );
 
