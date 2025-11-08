@@ -1,61 +1,74 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import VPostCard from '@/components/post/VPostCard.vue'
-import VPostFilterDropdown from '@/components/post/VPostFilterDropdown.vue'
-import { usePostStore } from '@/stores/post/post.store'
-import type { Post } from '@/interfaces/post.interface'
+import { ref, computed, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
+import VPostCard from '@/components/post/VPostCard.vue';
+import VPostFilterDropdown from '@/components/post/VPostFilterDropdown.vue';
+import { usePostStore } from '@/stores/post/post.store';
+import type { Post } from '@/interfaces/post.interface';
+import { useAuthStore } from '@/stores/auth/auth.store';
 
-const router = useRouter()
-const postStore = usePostStore()
+const router = useRouter();
+const postStore = usePostStore();
+const authStore = useAuthStore();
 
-const selectedUserId = ref('')
-const sortOrder = ref('Descending')
+const isAdmin = computed(() => authStore.user?.roleName === 'Admin');
+const currentUserId = computed(() => authStore.user?.id);
+
+const selectedUserId = ref('');
+const sortOrder = ref('Descending');
 
 onMounted(async () => {
-  await postStore.fetchPosts()
-})
+  await postStore.fetchPosts();
+});
 
-// handler delete
 const handleDeleted = (id: string) => {
-  postStore.posts = postStore.posts.filter(p => p.id !== id)
-}
+  postStore.posts = postStore.posts.filter(p => p.id !== id);
+};
 
-// filter n sort post
 const filteredPosts = computed(() => {
-  let result = [...postStore.posts]
+  let result = [...postStore.posts];
 
-  if (selectedUserId.value) {
-    result = result.filter(p => p.userProfileId === selectedUserId.value)
+  if (isAdmin.value) {
+    if (selectedUserId.value) {
+      result = result.filter(p => p.userProfileId === selectedUserId.value);
+    }
+  } else {
+    result = result.filter(p => p.userProfileId === currentUserId.value);
   }
 
   result.sort((a, b) => {
-    const aDate = new Date(a.createdAt).getTime()
-    const bDate = new Date(b.createdAt).getTime()
-    return sortOrder.value === "Ascending" ? aDate - bDate : bDate - aDate
-  })
+    const aDate = new Date(a.createdAt).getTime();
+    const bDate = new Date(b.createdAt).getTime();
+    return sortOrder.value === 'Ascending' ? aDate - bDate : bDate - aDate;
+  });
 
-  return result
-})
+  return result;
+});
 </script>
-
 
 <template>
   <main class="w-full min-h-screen bg-pink-50 pt-24 py-10 px-4">
     <div class="max-w-5xl mx-auto">
       <div class="flex justify-between items-center mb-6">
-        <VPostFilterDropdown
-          v-model:selectedUserId="selectedUserId"
-          v-model:sortOrder="sortOrder"
-        />
+      <VPostFilterDropdown
+        v-if="isAdmin"
+        v-model:selectedUserId="selectedUserId"
+        v-model:sortOrder="sortOrder"
+      />
 
-        <button
-          @click="router.push('/posts/add')"
-          class="px-4 py-2 bg-pink-600 text-white rounded-lg"
-        >
-          Buat Post Baru
-        </button>
-      </div>
+       <VPostFilterDropdown
+        v-else
+        v-model:sortOrder="sortOrder"
+      />
+
+      <button
+        @click="router.push('/posts/add')"
+        class="px-4 py-2 bg-pink-600 text-white rounded-lg"
+      >
+        Buat Post Baru
+      </button>
+    </div>
+
 
       <div v-if="filteredPosts.length === 0" class="text-center text-gray-500 py-20">
         Belum ada post

@@ -11,16 +11,23 @@ const router = useRouter()
 const userProfileStore = useUserProfileStore()
 const { id: profileId } = route.params as { id: string }
 const profile = ref(undefined as undefined | UserProfile)
+
 const getProfile = async () => {
-  const getUserProfileResponse = await userProfileStore.getProfileById(profileId as string)
-  profile.value = getUserProfileResponse ?? undefined
+  try {
+    const getUserProfileResponse = await userProfileStore.getProfileById(profileId as string)
+    profile.value = getUserProfileResponse ?? undefined
+  } catch (error) {
+    profile.value = undefined
+  }
 }
+
 onMounted(async () => {
   await getProfile()
   if (!profile.value) {
-    router.replace('/profiles')
+    router.replace('/')
   }
 })
+
 </script>
 
 <template>
