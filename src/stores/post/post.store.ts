@@ -1,12 +1,15 @@
-import { defineStore } from 'pinia'
-import axios from 'axios'
-import { toast } from 'vue-sonner'
-import type { CommonResponseInterface } from '@/interfaces/common.response.interface'
-import type { Post, PostRequest } from '@/interfaces/post.interface'
-import { useUserProfileStore } from '@/stores/profile/profile.store' 
+import { defineStore } from 'pinia';
+import axios from 'axios';
+import { toast } from 'vue-sonner';
+import type { CommonResponseInterface } from '@/interfaces/common.response.interface';
+import type { Post, PostRequest } from '@/interfaces/post.interface';
+import { useUserProfileStore } from '@/stores/profile/profile.store';
+import { useAuthStore } from '@/stores/auth/auth.store';
 
-const basePostUrl = import.meta.env.VITE_API_URL + '/posts'
+import { getAuthToken, handleAuthError } from '@/lib/auth';
+import router from '@/router'; 
 
+const basePostUrl = import.meta.env.VITE_API_URL + '/posts';
 
 export const usePostStore = defineStore('post', {
   state: () => ({
@@ -17,184 +20,275 @@ export const usePostStore = defineStore('post', {
 
   actions: {
 
-  async fetchPosts() {
-    this.loading = true
-    this.error = null
-    try {
-      const response = await axios.get<CommonResponseInterface<Post[]>>(basePostUrl)
-      const posts = response.data.data
-      
-      const profileStore = useUserProfileStore()
-      await profileStore.fetchProfiles()
-      
-      // Filter yang deletedAt null
-      this.posts = posts
-        .filter(post => !post.deletedAt) // Filter soft delete
-        .map(post => {
-          const userProfile = profileStore.profiles.find(p => p.id === post.userProfileId)
-          return {
-            ...post,
-            userName: userProfile ? userProfile.name : 'Unknown User',
+      async fetchPosts() {
+        this.loading = true;
+        this.error = null;
+
+        const token = getAuthToken();
+        const authStore = useAuthStore();
+
+        // Pastikan user sudah ada
+        if (!authStore.user) {
+          console.warn('User belum ter-load, fetchPosts dibatalkan.');
+          this.loading = false;
+          return;
+        }
+
+        const role = authStore.user.roleName?.toLowerCase() || '';
+        const isAdmin = role === 'admin';
+        const currentUserId = authStore.user.id;
+        const currentUserName = authStore.user.name;
+
+        try {
+          // --- Ambil semua posts ---
+          const response = await axios.get<CommonResponseInterface<Post[]>>(basePostUrl, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          const posts = response.data.data || [];
+          let filteredPosts: Post[] = [];
+
+          // --- ADMIN ---
+          if (isAdmin) {
+            const profileStore = useUserProfileStore();
+            try {
+              await profileStore.fetchProfiles(); // cmn admin yg boleh
+              const userProfiles = profileStore.profiles;
+
+              filteredPosts = posts
+                .filter(p => !p.deletedAt)
+                .map(post => {
+                  const userProfile = userProfiles.find(pf => pf.id === post.userProfileId);
+                  return {
+                    ...post,
+                    userName: userProfile ? userProfile.name : 'Unknown User',
+                  };
+                });
+            } catch (err) {
+              console.warn('Gagal memuat profiles (diabaikan):', err);
+              filteredPosts = posts.map(p => ({
+                ...p,
+                userName: 'Unknown User',
+              }));
+            }
           }
-        })
-      
-      toast.success('Posts berhasil dimuat')
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : 'Unknown error'
-      toast.error(`Gagal memuat posts: ${this.error}`)
-    } finally {
-      this.loading = false
-    }
-  },
+
+          // --- USER BIASA ---
+          if (!isAdmin) {
+            filteredPosts = posts
+              .filter(p => !p.deletedAt && p.userProfileId === currentUserId)
+              .map(post => ({
+                ...post,
+                userName: currentUserName,
+              }));
+          }
+
+          this.posts = filteredPosts;
+          toast.success('Posts berhasil dimuat');
+        } catch (error: any) {
+          if (axios.isAxiosError(error) && error.response) {
+            await handleAuthError(error.response.status, router);
+          }
+          const errMsg = error.response?.data?.message || error.message || 'Unknown error';
+          this.error = errMsg;
+          toast.error(`Gagal memuat posts: ${errMsg}`);
+        } finally {
+          this.loading = false;
+        }
+      },
 
 
 
-  async getPostById(postId: string) {
-    this.loading = true
-    this.error = null
+    async getPostById(postId: string) {
+      this.loading = true;
+      this.error = null;
+      const token = getAuthToken();
 
-    try {
-      const response = await axios.get<CommonResponseInterface<Post>>(`${basePostUrl}/${postId}`)
-      const post = response.data.data
+      try {
+        // --- Ambil post berdasarkan ID ---
+        const response = await axios.get<CommonResponseInterface<Post>>(
+          `${basePostUrl}/${postId}`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
 
-      // gabungkan nama user
-      const profileStore = useUserProfileStore()
-      if (!profileStore.profiles.length) {
-        await profileStore.fetchProfiles()
+        const post = response.data.data;
+
+        // --- Ambil hanya profile pemilik post ---
+        const profileStore = useUserProfileStore();
+        const userProfile = await profileStore.getProfileById(post.userProfileId);
+
+        return {
+          ...post,
+          userName: userProfile ? userProfile.name : 'Unknown User',
+        };
+
+      } catch (error: any) {
+        if (axios.isAxiosError(error) && error.response) {
+          await handleAuthError(error.response.status, router);
+        }
+
+        const errMsg = error.response?.data?.message || error.message || 'Unknown error';
+        this.error = errMsg;
+        toast.error(`Gagal memuat detail post: ${errMsg}`);
+
+        return null;
+      } finally {
+        this.loading = false;
       }
-      const userProfile = profileStore.profiles.find(p => p.id === post.userProfileId)
-      const postWithUser = {
-        ...post,
-        userName: userProfile ? userProfile.name : 'Unknown User',
+    },
+
+    async createPost(postData: PostRequest) {
+      this.loading = true;
+      this.error = null;
+      const token = getAuthToken(); // <-- Ambil token
+
+      try {
+        const response = await axios.post<CommonResponseInterface<Post>>(
+          `${basePostUrl}/create`, 
+          postData, 
+          { 
+            headers: { Authorization: `Bearer ${token}` }
+          }
+        );
+
+        this.posts.push(response.data.data);
+        toast.success('Post berhasil dibuat');
+        return response.data.data;
+      } catch (error: any) {
+        const errMsg = error.response?.data?.message || error.message || 'Unknown error';
+        this.error = errMsg;
+        toast.error(`Gagal membuat post: ${errMsg}`);
+        return null; 
+      } finally {
+        this.loading = false;
       }
+    },
 
-      return postWithUser
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : 'Unknown error'
-      toast.error(`Gagal memuat detail post: ${this.error}`)
-      return null
-    } finally {
-      this.loading = false
-    }
-  },
+    async updatePost(postData: PostRequest) {
+      this.loading = true;
+      this.error = null;
+      const token = getAuthToken();
 
+      try {
+        const response = await axios.put<CommonResponseInterface<Post>>(
+          `${basePostUrl}/update`, 
+          postData, 
+          { 
+            headers: { Authorization: `Bearer ${token}` }
+          }
+        );
 
-
-
-  async createPost(postData: PostRequest) {
-    this.loading = true
-    this.error = null
-
-    try {
-      const response = await axios.post<CommonResponseInterface<Post>>(`${basePostUrl}/create`, postData)
-      if (response.status === 201) {
-        this.posts.push(response.data.data)
-        toast.success('Post berhasil dibuat')
-        return response.data.data
-      }
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : 'Unknown error'
-      toast.error(`Gagal membuat post: ${this.error}`)
-    } finally {
-      this.loading = false
-    }
-  },
-
-
-
-
-  async updatePost(postData: PostRequest) {
-    this.loading = true;
-    this.error = null;
-
-    try {
-      const response = await axios.put<CommonResponseInterface<Post>>(`${basePostUrl}/update`, postData);
-
-      if (response.status === 200) {
         const updated = response.data.data;
 
-        // Perbarui post di state kalau sudah ada di daftar
         const index = this.posts.findIndex(p => p.id === updated.id);
         if (index !== -1) {
           const profileStore = useUserProfileStore();
           const userProfile = profileStore.profiles.find(p => p.id === updated.userProfileId);
-
-          // buat versi post baru dengan userName 
           const updatedWithName: Post = {
             ...updated,
             userName: userProfile ? userProfile.name : 'Unknown User',
           };
-
           this.posts[index] = updatedWithName;
         }
 
         toast.success('Post berhasil diperbarui');
         return updated;
-      } 
-      else if (response.status === 400) {
-        toast.warning('Gagal memperbarui post: Data tidak valid atau ada kesalahan pada permintaan.');
-      } 
-      else if (response.status === 404) {
-        toast.warning('Post tidak ditemukan: Data post yang akan diperbarui tidak ditemukan.');
+      } catch (error: any) {
+        if (axios.isAxiosError(error) && error.response) {
+          await handleAuthError(error.response.status, router); 
+        }
+        const errMsg = error.response?.data?.message || error.message || 'Unknown error';
+        this.error = errMsg;
+        toast.error(`Error saat memperbarui post: ${errMsg}`);
+        return null; 
+      } finally {
+        this.loading = false;
       }
+    },
 
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : 'Unknown error';
-      toast.error(`Error saat memperbarui post: ${this.error}`);
-    } finally {
-      this.loading = false;
-    }
-  },
+    async deletePost(postId: string) {
+      this.loading = true;
+      this.error = null;
+      const token = getAuthToken(); 
+
+      try {
+        await axios.delete<CommonResponseInterface<void>>(
+          `${basePostUrl}/delete/${postId}`,
+          { 
+            headers: { Authorization: `Bearer ${token}` }
+          }
+        );
+        
+        this.posts = this.posts.filter(p => p.id !== postId);
+        toast.success('Post berhasil dihapus');
+        
+      } catch (error: any) {
+        if (axios.isAxiosError(error) && error.response) {
+          await handleAuthError(error.response.status, router); 
+        }
+        const errMsg = error.response?.data?.message || error.message || 'Unknown error';
+        this.error = errMsg;
+        toast.error(`Gagal menghapus post: ${errMsg}`);
+      } finally {
+        this.loading = false;
+      }
+    },
 
 
+    async likePost(postId: string, userId: string) { 
+      this.error = null;
+      this.loading = true;
+      const token = getAuthToken(); 
 
-  async deletePost(postId: string) {
-    this.loading = true
-    this.error = null
-    try {
-      const response = await axios.delete<CommonResponseInterface<void>>(`${basePostUrl}/delete`, {
-        data: { id: postId },
-      })
+      try {
+        const response = await axios.post<CommonResponseInterface<Post>>(
+        `${basePostUrl}/like`, 
+        { 
+          id: postId,
+          userProfileId: userId 
+          }, 
+        { 
+        headers: { Authorization: `Bearer ${token}` }
+        }
+        );
+      const updated = response.data.data;
       
-      if (response.status === 200) {
-        this.posts = this.posts.filter(p => p.id !== postId)
-        toast.success('Post berhasil dihapus')
+      const authStore = useAuthStore();
+      const profileStore = useUserProfileStore();
+      
+      let userName = 'Unknown User';
+      if (authStore.user?.roleName === 'Admin') {
+          const userProfile = profileStore.profiles.find(p => p.id === updated.userProfileId);
+          userName = userProfile ? userProfile.name : 'Unknown User';
+      } else {
+          userName = authStore.user?.name || 'Unknown';
       }
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : 'Unknown error'
-      toast.error(`Gagal menghapus post: ${this.error}`)
-    } finally {
-      this.loading = false
-    }
-  },
 
+      const updatedPostWithUserName = {
+          ...updated,
+          userName: userName
+      };
 
-
-
-  async likePost(postId: string, userProfileId: string) {
-    this.error = null
-    this.loading = true
-
-    try {
-      const response = await axios.post<CommonResponseInterface<Post>>(`${basePostUrl}/like`, {
-        id: postId,
-        userProfileId: userProfileId, 
-      })
-
-      const updated = response.data.data
-      const index = this.posts.findIndex(p => p.id === updated.id)
+      
+      const index = this.posts.findIndex(p => p.id === updated.id);
       if (index !== -1) {
-        this.posts[index] = updated
+      this.posts[index] = updatedPostWithUserName; // Simpan post yang sudah di-map
       }
 
-      toast.success('Post berhasil di-like/unlike')
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : 'Unknown error'
-      toast.error(`Gagal memproses like: ${this.error}`)
-    } finally {
-      this.loading = false
-    }
-  },
+      toast.success('Post berhasil di-like/unlike');
+      } catch (error: any) {
+      if (axios.isAxiosError(error) && error.response) {
+      await handleAuthError(error.response.status, router);
+      }
+      const errMsg = error.response?.data?.message || error.message || 'Unknown error';
+      this.error = errMsg;
+      toast.error(`Gagal memproses like: ${errMsg}`);
+      } finally {
+      this.loading = false;
+      }
+    },
 
   },
-})
+});

@@ -1,11 +1,10 @@
 <script setup lang="ts">
-
 import VInput from '../common/VInput.vue';
 import VTextArea from '../common/VTextArea.vue';
 import VButton from '../common/VButton.vue';
 import VSelect from '../common/VSelect.vue';
 import VListInput from '../common/VListInput.vue';
-import { type PropType, toRefs, watch } from 'vue';
+import { type PropType, reactive, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { UserProfileRequest } from '@/interfaces/profile.interface';
 
@@ -13,33 +12,57 @@ const router = useRouter();
 
 const props = defineProps({
   action: {
-    type: Function as PropType<(data: UserProfileRequest) => 
-    Promise<void>>,
+    type: Function as PropType<(data: UserProfileRequest) => Promise<void>>,
     required: true
   },
   profileModel: {
     type: Object as PropType<UserProfileRequest>,
     required: true
   }
-})
+});
 
-const model = toRefs(props).profileModel;
-const emit = defineEmits(['update:modelValue']);
+const model = reactive({ ...props.profileModel });
 
-watch(() => model, (newValue) => {
-  emit('update:modelValue', newValue)
-}, { deep: true}
-) 
+//watcher supaya model update kl props berubah (misal setelah onMounted di parent)
+watch(
+  () => props.profileModel,
+  (newVal) => {
+    Object.assign(model, newVal);
+  },
+  { deep: true, immediate: true }
+);
 
-const handleSubmit = async () => await props.action(model.value)
+const handleSubmit = async () => {
+  await props.action(model);
+};
 </script>
+
 
 <template>
   <form @submit.prevent="handleSubmit" class="flex flex-col gap-6 py-4">
     <div class="grid grid-cols-2 gap-4">
-      <VInput v-model="model.name" id="name" name="name" label="Nama" />
-      <VInput v-model="model.nickname" id="nickname" name="nickname" label="Nickname" />
+      <VInput
+        :model-value="model.username ?? ''"
+        @update:model-value="val => model.username = val"
+        id="username"
+        name="username"
+        label="Username"
+        required
+      />
+
+      <VInput
+        :model-value="model.password ?? ''"
+        @update:model-value="val => model.password = val"
+        id="password"
+        name="password"
+        type="password"
+        label="Password (isi jika ingin ubah)"
+      />
+
     </div>
+
+    <VInput v-model="model.name" id="name" name="name" label="Nama" />
+    <VInput v-model="model.nickname" id="nickname" name="nickname" label="Nickname" />
 
     <div class="grid grid-cols-2 gap-4">
       <VInput v-model="model.email" id="email" name="email" type="email" label="Email" />

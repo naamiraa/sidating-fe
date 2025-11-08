@@ -1,75 +1,80 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { usePostStore } from '@/stores/post/post.store'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import { useUserProfileStore } from '@/stores/profile/profile.store'
 import type { Post } from '@/interfaces/post.interface'
 
 const props = defineProps<{ post: Post }>()
-
 const postStore = usePostStore()
+const authStore = useAuthStore()
 const profileStore = useUserProfileStore()
 
-const selectedUserId = ref<string>('')
 const isLoading = ref(true)
+const selectedUserId = ref('')
+
+const isAdmin = computed(() => authStore.user?.roleName === 'Admin')
+const currentUserId = computed(() => authStore.user?.id ?? '')
 
 onMounted(async () => {
   try {
-    if (profileStore.profiles.length === 0) {
+    if (isAdmin.value && profileStore.profiles.length === 0) {
       await profileStore.fetchProfiles()
     }
-    
-    if (profileStore.profiles.length > 0 && !selectedUserId.value) {
-      selectedUserId.value = profileStore.profiles[0].id
-    }
+    selectedUserId.value = currentUserId.value
   } catch (error) {
-    console.error('Error loading profiles:', error)
+    console.error(error)
   } finally {
     isLoading.value = false
   }
 })
 
-const users = computed(() => profileStore.profiles)
-
-// Cek apakah user sudah like 
 const isLiked = computed(() => {
-  if (!selectedUserId.value || !props.post.likes) return false
-  
-  const selectedProfile = profileStore.profiles.find(p => p.id === selectedUserId.value)
-  if (!selectedProfile) return false
-  
-  return props.post.likes.includes(selectedUserId.value) || 
-         props.post.likes.includes(selectedProfile.nickname) ||
-         props.post.likes.includes(selectedProfile.name)
-})
+  if (!props.post.likes || props.post.likes.length === 0) return false;
 
-const toggleLike = async () => {
-  if (!selectedUserId.value) {
-    alert('Silakan pilih user terlebih dahulu!')
-    return
+  const idToCheck = isAdmin.value ? selectedUserId.value : currentUserId.value;
+  if (!idToCheck) return false;
+
+  
+  let nicknameToCheck: string | undefined;
+
+  if (isAdmin.value) {
+    const user = profileStore.profiles.find(p => p.id === idToCheck);
+    nicknameToCheck = user?.nickname;
+  } else {
+    nicknameToCheck = authStore.user?.nickname;
   }
 
-  await postStore.likePost(props.post.id, selectedUserId.value)
-}
+  if (!nicknameToCheck) return false;
+
+  return props.post.likes.includes(nicknameToCheck);
+});
+
+const toggleLike = async () => {
+  const userIdToLike = isAdmin.value ? selectedUserId.value : currentUserId.value;
+  if (!userIdToLike) return;
+
+  await postStore.likePost(props.post.id, userIdToLike);
+};
 </script>
 
 <template>
   <div class="flex items-center gap-2">
+    <!-- Dropdown cmn buat Admin -->
     <select 
-      v-model="selectedUserId" 
+      v-if="isAdmin"
+      v-model="selectedUserId"
       class="px-3 py-2 rounded-lg border border-gray-300"
-      :disabled="isLoading || users.length === 0"
     >
-      <option value="" disabled>
-        {{ isLoading ? 'Loading...' : 'Pilih User' }}
-      </option>
-      <option v-for="u in users" :key="u.id" :value="u.id">
+      <option v-for="u in profileStore.profiles" :key="u.id" :value="u.id">
         {{ u.name }}
       </option>
     </select>
 
+    <!-- Button Like -->
     <button 
       @click="toggleLike"
-      :disabled="!selectedUserId || isLoading"
+      :disabled="isLoading"
       class="flex items-center gap-2 px-3 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       :class="isLiked ? 'bg-pink-600 text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'"
     >

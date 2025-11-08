@@ -4,23 +4,30 @@ import type { Post } from '@/interfaces/post.interface'
 import VDeletePostButton from './VDeletePostButton.vue'
 import VLikeButton from './VLikeButton.vue'
 import { useUserProfileStore } from '@/stores/profile/profile.store'
+import { useAuthStore } from '@/stores/auth/auth.store'
 
 const { post } = defineProps<{ post: Post }>()
 const emit = defineEmits<{ (e: 'deleted', id: string): void }>()
 
 const profileStore = useUserProfileStore()
+const authStore = useAuthStore()
+
+const isAdmin = computed(() => authStore.user?.roleName === 'Admin')
+const currentUserId = computed(() => authStore.user?.id ?? '')
 
 onMounted(async () => {
-  if (!profileStore.profiles.length) {
+  if (isAdmin.value && !profileStore.profiles.length) {
     await profileStore.fetchProfiles()
   }
 })
 
-const userProfile = computed(() =>
-  profileStore.profiles.find(p => p.id === post.userProfileId)
-)
-
-const userName = computed(() => userProfile.value?.name || 'Unknown User')
+const userName = computed(() => {
+  if (isAdmin.value) {
+    const user = profileStore.profiles.find(p => p.id === post.userProfileId)
+    return user?.name || 'Unknown User'
+  }
+  return post.userName 
+})
 </script>
 
 <template>
@@ -53,7 +60,7 @@ const userName = computed(() => userProfile.value?.name || 'Unknown User')
       </div>
 
       <div class="mt-2">
-        <VLikeButton :post="post" />
+        <VLikeButton :post="post" :current-user-id="currentUserId" />
       </div>
     </div>
   </div>
