@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 const profiles: UserProfile[] = [
   {
+    username: "alicej",
     name: "Alice Johnson",
     nickname: "ali",
     birthdate: new Date("1996-05-14"),
@@ -19,6 +20,7 @@ const profiles: UserProfile[] = [
     isActive: true,
   },
   {
+    username: "mike",
     name: "Michael Smith",
     nickname: "mikes",
     birthdate: new Date("1992-09-03"),
@@ -51,6 +53,7 @@ export class ProfileService {
 
     const newProfile: UserProfile = {
       ...profile,
+      username: profile.username ?? "",
       birthdate,
       id: uuidv4(),
       createdAt: new Date(),
