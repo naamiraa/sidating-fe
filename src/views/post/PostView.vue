@@ -32,9 +32,8 @@ const filteredPosts = computed(() => {
     if (selectedUserId.value) {
       result = result.filter(p => p.userProfileId === selectedUserId.value);
     }
-  } else {
-    result = result.filter(p => p.userProfileId === currentUserId.value);
-  }
+  } 
+
 
   result.sort((a, b) => {
     const aDate = new Date(a.createdAt).getTime();
