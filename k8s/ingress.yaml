@@ -7,10 +7,10 @@ metadata:
 spec:
   tls:
     - hosts:
-        - 2306165931-sidating-fe.hafizmuh.site # <- Ubah sesuai nama domain kalian
+        - 2306165931-sidating-fe.hafizmuh.site 
       secretName: fe-hafizmuh-site-tls
   rules:
-    - host: 2306165931-sidating-fe.hafizmuh.site # <- Ubah sesuai nama domain kalian
+    - host: 2306165931-sidating-fe.hafizmuh.site
       http:
         paths:
           - path: /
