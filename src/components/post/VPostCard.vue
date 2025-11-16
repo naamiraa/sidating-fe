@@ -3,30 +3,25 @@ import { computed, onMounted } from 'vue'
 import type { Post } from '@/interfaces/post.interface'
 import VDeletePostButton from './VDeletePostButton.vue'
 import VLikeButton from './VLikeButton.vue'
-import { useUserProfileStore } from '@/stores/profile/profile.store'
 import { useAuthStore } from '@/stores/auth/auth.store'
 
 const { post } = defineProps<{ post: Post }>()
 const emit = defineEmits<{ (e: 'deleted', id: string): void }>()
 
-const profileStore = useUserProfileStore()
 const authStore = useAuthStore()
 
 const isAdmin = computed(() => authStore.user?.roleName === 'Admin')
 const currentUserId = computed(() => authStore.user?.id ?? '')
 
-onMounted(async () => {
-  if (isAdmin.value && !profileStore.profiles.length) {
-    await profileStore.fetchProfiles()
+const canDeletePost = computed(() => {
+  if (isAdmin.value) {
+    return true
   }
+  return post.userProfileId === currentUserId.value
 })
 
 const userName = computed(() => {
-  if (isAdmin.value) {
-    const user = profileStore.profiles.find(p => p.id === post.userProfileId)
-    return user?.name || 'Unknown User'
-  }
-  return post.userName 
+  return post.userName || 'Unknown User'
 })
 </script>
 
@@ -46,17 +41,17 @@ const userName = computed(() => {
 
       <div class="flex gap-2 mt-2">
         <RouterLink
-          :to="`/posts/${post.id}`"
-          class="flex-1 text-center px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-800"
-        >
-          Detail
-        </RouterLink>
+        :to="`/posts/${post.id}`"
+        class="flex-1 text-center px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-800"      >
+        Detail
+      </RouterLink>
 
-        <VDeletePostButton
-          :post-id="post.id"
-          @deleted="id => emit('deleted', id)"
-          class="flex-1"
-        />
+      <VDeletePostButton
+        v-if="canDeletePost"
+        :post-id="post.id"
+        @deleted="id => emit('deleted', id)"
+        class="flex-1"
+      />
       </div>
 
       <div class="mt-2">

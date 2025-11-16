@@ -6,6 +6,7 @@ import VDeletePostButton from '@/components/post/VDeletePostButton.vue';
 import VLikeButton from '@/components/post/VLikeButton.vue';
 import { usePostStore } from '@/stores/post/post.store';
 import { useUserProfileStore } from '@/stores/profile/profile.store';
+import VReplySection from "@/components/reply/VReply.vue";
 
 import { useAuthStore } from '@/stores/auth/auth.store';
 
@@ -33,19 +34,25 @@ const post = computed(() => {
   return postStore.posts.find(p => p.id === postId) || null;
 });
 
+
 const likeNames = computed(() => {
-  if (!post.value || !post.value.likes || post.value.likes.length === 0) {
-    return [];
-  }
-  const firstLike = post.value.likes[0];
-  if (firstLike && !firstLike.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
-    return post.value.likes;
-  }
-  return post.value.likes.map(likeId => {
-    const profile = profileStore.profiles.find(p => p.id === likeId);
-    return profile?.nickname || profile?.name || 'Unknown';
-  });
+  return post.value?.likes || [];
 });
+
+
+const canManagePost = computed(() => {
+  if (!authStore.user || !post.value) {
+    return false;
+  }
+  // Admin boleh ngapain aja
+  if (isAdmin.value) {
+    return true;
+  }
+  // User biasa HANYA boleh jika ID-nya = ID pemilik post
+  return authStore.user.id === post.value.userProfileId;
+});
+
+
 
 onMounted(async () => {
   if (isAdmin.value && profileStore.profiles.length === 0) {
@@ -59,8 +66,7 @@ onMounted(async () => {
     return;
   }
 
-  const profile = await profileStore.getProfileById(fetchedPost.userProfileId);
-  userName.value = profile?.name ?? 'Unknown User';
+  userName.value = fetchedPost?.userName ?? 'Unknown User';
 });
 </script>
 
@@ -101,16 +107,20 @@ onMounted(async () => {
         >
           Kembali
         </VButton>
-        <RouterLink :to="`/posts/${post.id}/edit`" class="w-full">
-          <VButton
-            class="bg-yellow-500 hover:bg-yellow-700 text-white w-full"
-          >
-            Edit
-          </VButton>
-        </RouterLink>
+        <RouterLink v-if="canManagePost" :to="`/posts/${post.id}/edit`" class="w-full">
+        <VButton
+          class="bg-yellow-500 hover:bg-yellow-700 text-white w-full"
+        >
+          Edit
+        </VButton>
+      </RouterLink>
 
-        <VDeletePostButton :postId="post.id" redirectTo="/posts" />
+      <VDeletePostButton v-if="canManagePost" :postId="post.id" redirectTo="/posts" />
         <VLikeButton :post="post" />
+      </div>
+
+      <div clas="mt-8 pt-8 border-t border-gray-200"> 
+          <VReplySection :postId="postId"/>
       </div>
     </div>
   </main>

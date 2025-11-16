@@ -16,34 +16,85 @@ export const useUserProfileStore = defineStore('userProfile', {
     }),
     actions: {
 
+        // async fetchProfiles() {
+        //     const token = getAuthToken();
+        //     this.loading = true;
+        //     this.error = null;
+
+        //     try {
+        //         const response = await axios.get<CommonResponseInterface<UserProfile[]>>(baseUserProfileUrl, {
+        //         headers: { Authorization: `Bearer ${token}` },
+        //         });
+
+        //         this.profiles = response.data.data;
+        //         this.profiles.length
+        //         ? toast.success('Profiles berhasil dimuat')
+        //         : toast.warning('Data profil kosong');
+
+        //         return this.profiles;
+        //     } catch (error: any) {
+        //         if (axios.isAxiosError(error) && error.response) {
+        //         await handleAuthError(error.response.status, router);
+        //         }
+        //         const errMsg = error.response?.data?.message || error.message || 'Unknown error';
+        //         this.error = errMsg;
+        //         toast.error(`Gagal memuat profiles: ${errMsg}`);
+        //         return [];
+        //     } finally {
+        //         this.loading = false;
+        //     }
+        // },
         async fetchProfiles() {
-            const token = getAuthToken();
-            this.loading = true;
-            this.error = null;
+        // 1. TAMBAHKAN GUARD INI
+        // Jika data profile SUDAH ADA, jangan panggil API lagi.
+        // Langsung kembalikan data yang ada. Ini menghentikan LAG.
+        if (this.profiles.length > 0) {
+            return this.profiles;
+        }
 
-            try {
-                const response = await axios.get<CommonResponseInterface<UserProfile[]>>(baseUserProfileUrl, {
-                headers: { Authorization: `Bearer ${token}` },
-                });
+        // 2. TAMBAHKAN GUARD KEDUA (OPSIONAL TAPI BAGUS)
+        // Jika sedang loading (karena komponen lain sudah manggil),
+        // jangan panggil lagi.
+        if (this.loading) {
+            return;
+        }
 
-                this.profiles = response.data.data;
-                this.profiles.length
-                ? toast.success('Profiles berhasil dimuat')
-                : toast.warning('Data profil kosong');
+        const token = getAuthToken();
+        this.loading = true; // <-- Baru set loading SETELAH guard
+        this.error = null;
 
-                return this.profiles;
-            } catch (error: any) {
-                if (axios.isAxiosError(error) && error.response) {
-                await handleAuthError(error.response.status, router);
-                }
-                const errMsg = error.response?.data?.message || error.message || 'Unknown error';
-                this.error = errMsg;
-                toast.error(`Gagal memuat profiles: ${errMsg}`);
-                return [];
-            } finally {
-                this.loading = false;
+        try {
+            const response = await axios.get<CommonResponseInterface<UserProfile[]>>(baseUserProfileUrl, {
+            headers: { Authorization: `Bearer ${token}` },
+            });
+
+            this.profiles = response.data.data;
+
+            // 3. HAPUS TOAST SUKSES YANG BERISIK
+            // Kita komentari/hapus baris ini:
+            // this.profiles.length
+            // ? toast.success('Profiles berhasil dimuat')
+            // : toast.warning('Data profil kosong');
+
+            // GANTI DENGAN INI (Kita tetap ingin tahu kalau datanya kosong)
+            if (this.profiles.length === 0) {
+                toast.warning('Data profil kosong');
             }
-        },
+
+            return this.profiles;
+        } catch (error: any) {
+            if (axios.isAxiosError(error) && error.response) {
+            await handleAuthError(error.response.status, router);
+            }
+            const errMsg = error.response?.data?.message || error.message || 'Unknown error';
+            this.error = errMsg;
+            // Biarkan toast error, ini penting
+            toast.error(`Gagal memuat profiles: ${errMsg}`); 
+            return [];
+        } finally {
+            this.loading = false;
+        }
+    },
 
         async getProfileById(profileId: string) {
             this.loading = true;
